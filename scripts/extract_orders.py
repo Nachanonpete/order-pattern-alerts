@@ -271,11 +271,11 @@ def extract_one(xlsx_path: Path, region: str, code: str, year: int, month: int,
                 log: list[str]) -> dict | None:
     """Parse a single order xlsx. Returns the order record dict, or None on failure.
 
-    Handles 3 data patterns:
-      A) Main sheet has all data (FFV-style)
-      B) Main sheet empty, numbered/named sub-sheets carry per-box data (FRF-style)
-      C) Main sheet empty, named sub-sheets = downstream customers (AW-style)
-    For B/C we aggregate ALL non-'list' sheets, summing duplicate SKUs.
+    Handles 4 data patterns found in the wild:
+      A)            Main sheet has all data (FFV-style)
+      B/C)          Main sheet empty, branch sheets carry per-box / per-customer data
+      MULTI-BRANCH) Both Main AND branch sheets have data (TTN, MGT, WZI — branch = store)
+    All non-'list' sheets with order data are aggregated; duplicate SKUs are summed.
     """
     order_id, shop_from_filename = parse_order_filename(xlsx_path.name)
     if not order_id:
@@ -305,21 +305,31 @@ def extract_one(xlsx_path: Path, region: str, code: str, year: int, month: int,
 
     accumulator: dict[str, dict] = {}
     currencies_seen: set[str] = set()
-    used_pattern = "A"  # default
+    main_had_data = False
+    branch_with_data = 0
 
-    # Try Pattern A: Main sheet has data
-    if main_sheet_name and sheet_has_order_data(wb[main_sheet_name]):
-        aggregate_lines_from_sheet(wb[main_sheet_name], master, accumulator, currencies_seen)
-    else:
-        # Pattern B/C: aggregate all non-list, non-main-empty-template sheets
-        used_pattern = "B/C"
-        for sn in wb.sheetnames:
-            if sn.lower() == "list":
-                continue
+    # Universal multi-sheet aggregation: iterate ALL sheets (except "list").
+    # This correctly handles:
+    #   Pattern A  — Main sheet has data, branches are empty/absent
+    #   Pattern B/C — Main is empty template, branches carry all data
+    #   MULTI-BRANCH — Both Main and branch sheets have data (e.g. TTN, MGT, WZI)
+    for sn in wb.sheetnames:
+        if sn.lower() == "list":
+            continue
+        ws = wb[sn]
+        if sheet_has_order_data(ws):
+            aggregate_lines_from_sheet(ws, master, accumulator, currencies_seen)
             if sn == main_sheet_name:
-                # Main was checked, was empty; skip to avoid re-scan
-                continue
-            aggregate_lines_from_sheet(wb[sn], master, accumulator, currencies_seen)
+                main_had_data = True
+            else:
+                branch_with_data += 1
+
+    if branch_with_data > 0 and main_had_data:
+        used_pattern = "MULTI-BRANCH"
+    elif branch_with_data > 0:
+        used_pattern = "B/C"
+    else:
+        used_pattern = "A"
 
     lines = list(accumulator.values())
     wb.close()
@@ -353,6 +363,7 @@ def extract_one(xlsx_path: Path, region: str, code: str, year: int, month: int,
         "total_value_thb": total_value_thb,
         "value_completeness": value_completeness,
         "extract_pattern": used_pattern,
+        "branch_sheet_count": branch_with_data,
         "lines": lines,
         "source_file": str(xlsx_path.relative_to(ROOT)),
     }
