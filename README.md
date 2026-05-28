@@ -18,7 +18,7 @@ Claude Code skill ที่วิเคราะห์ order ลูกค้า 
 Place in `~/.claude/skills/` so Claude Code auto-discovers it:
 
 ```bash
-git clone https://github.com/<your-username>/order-pattern-alerts.git ~/.claude/skills/order-pattern-alerts
+git clone https://github.com/Nachanonpete/order-pattern-alerts.git ~/.claude/skills/order-pattern-alerts
 ```
 
 ## 🚀 Usage
