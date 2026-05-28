@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Note: This skill is read-only data — analytics output is generated locally
+# under ~/Desktop/Order_Freshpoint/_analytics/ (NOT committed to this repo).
